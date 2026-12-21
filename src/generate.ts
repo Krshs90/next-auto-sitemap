@@ -62,6 +62,9 @@ export async function generateSitemap(config: ResolvedConfig, options: GenerateO
   const trailingSlash = config.trailingSlash ?? build.trailingSlash
   const lastmod = config.autoLastmod ? new Date().toISOString() : undefined
 
+  if (/^https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0)(:|\/|$)/.test(config.siteUrl)) {
+    warnings.push(`siteUrl is ${config.siteUrl}. Search engines can't use local URLs, so set SITE_URL to your real domain for production builds.`)
+  }
   if (build.skippedDynamic.length) {
     warnings.push(
       `These dynamic routes have no prerendered pages, so their URLs are unknown at build time: ${build.skippedDynamic.join(', ')}. Add generateStaticParams, or return their URLs from additionalPaths in your config.`,

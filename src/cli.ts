@@ -3,12 +3,14 @@ import { relative } from 'node:path'
 import { parseArgs } from 'node:util'
 import { findConfigFile, loadConfigFile, resolveConfig } from './config.js'
 import { generateSitemap } from './generate.js'
+import { init } from './init.js'
 import type { SitemapConfig } from './types.js'
 
 const HELP = `next-auto-sitemap: sitemap.xml and robots.txt from your Next.js build
 
 Usage
   next-auto-sitemap [options]      run after \`next build\`
+  next-auto-sitemap init           set up a project (or switch from next-sitemap)
 
 Options
   -c, --config <file>   config file (default: next-auto-sitemap.config.js or next-sitemap.config.js)
@@ -19,7 +21,8 @@ Options
 `
 
 async function main() {
-  const { values } = parseArgs({
+  const { values, positionals } = parseArgs({
+    allowPositionals: true,
     options: {
       config: { type: 'string', short: 'c' },
       'site-url': { type: 'string' },
@@ -34,6 +37,16 @@ async function main() {
   }
 
   const cwd = process.cwd()
+
+  if (positionals[0] === 'init') {
+    const { changes, notes } = init(cwd, values['site-url'])
+    for (const change of changes) console.log(`✓ ${change}`)
+    for (const note of notes) console.log(`  ${note}`)
+    console.log('\nRun your build (npm run build) and the sitemap is written after it.')
+    return
+  }
+  if (positionals.length) throw new Error(`Unknown command "${positionals[0]}". Try --help.`)
+
   const file = findConfigFile(cwd, values.config)
   const userConfig: SitemapConfig = file ? await loadConfigFile(file) : {}
   if (values['site-url']) userConfig.siteUrl = values['site-url']

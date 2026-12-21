@@ -6,6 +6,7 @@ import { discoverRoutes } from '../src/discover.js'
 import { generateSitemap } from '../src/generate.js'
 import { matchesPattern } from '../src/match.js'
 import { resolveConfig } from '../src/config.js'
+import { init } from '../src/init.js'
 
 const FIXTURE = join(import.meta.dirname, 'fixtures/app-router')
 
@@ -183,5 +184,53 @@ describe('Pages Router with i18n (Next.js 16.5 build)', () => {
       '/de/account',
       '/de/blog/one',
     ])
+  })
+})
+
+describe('init', () => {
+  const setup = (pkg: object, files: Record<string, string> = {}) => {
+    const cwd = mkdtempSync(join(tmpdir(), 'nas-init-'))
+    writeFileSync(join(cwd, 'package.json'), JSON.stringify(pkg, null, 2) + '\n')
+    for (const [f, c] of Object.entries(files)) writeFileSync(join(cwd, f), c)
+    return cwd
+  }
+  const readPkg = (cwd: string) => JSON.parse(readFileSync(join(cwd, 'package.json'), 'utf8'))
+
+  it('switches a next-sitemap project in place and keeps its config', () => {
+    const cwd = setup(
+      { scripts: { build: 'next build', postbuild: 'next-sitemap --config sitemap.config.js' }, devDependencies: { 'next-sitemap': '^4' } },
+      { 'next-sitemap.config.js': 'module.exports = {}' },
+    )
+    const res = init(cwd)
+    expect(readPkg(cwd).scripts.postbuild).toBe('next-auto-sitemap --config sitemap.config.js')
+    expect(existsSync(join(cwd, 'next-auto-sitemap.config.mjs'))).toBe(false)
+    expect(res.notes.join('\n')).toContain('npm rm next-sitemap')
+  })
+
+  it('adds postbuild and a config to a fresh project, and is safe to run twice', () => {
+    const cwd = setup({ scripts: { build: 'next build', postbuild: 'echo done' } })
+    init(cwd, 'https://my.site')
+    expect(readPkg(cwd).scripts.postbuild).toBe('echo done && next-auto-sitemap')
+    expect(readFileSync(join(cwd, 'next-auto-sitemap.config.mjs'), 'utf8')).toContain('"https://my.site"')
+    const again = init(cwd)
+    expect(again.changes).toEqual([])
+    expect(readPkg(cwd).scripts.postbuild).toBe('echo done && next-auto-sitemap')
+  })
+
+  it('does not touch scripts that only mention next-sitemap as part of another word', () => {
+    const cwd = setup({ scripts: { lint: 'eslint my-next-sitemap-thing' } })
+    init(cwd)
+    expect(readPkg(cwd).scripts.lint).toBe('eslint my-next-sitemap-thing')
+  })
+})
+
+describe('warnings', () => {
+  it('warns about a localhost siteUrl', async () => {
+    const res = await generateSitemap(resolveConfig({ siteUrl: 'http://localhost:3000' }), {
+      cwd: project(),
+      dryRun: true,
+      env: {},
+    })
+    expect(res.warnings[0]).toMatch(/local URLs/)
   })
 })

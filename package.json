@@ -1,17 +1,23 @@
 {
   "name": "next-auto-sitemap",
-  "version": "0.1.0",
-  "description": "Sitemap and robots.txt for Next.js 15 and 16. Finds every route from the build output, including App Router pages from generateStaticParams. Drop-in replacement for next-sitemap.",
+  "version": "0.2.0",
+  "description": "Sitemap and robots.txt for Next.js 15 and 16, generated from your build output. Finds App Router and Pages Router pages, including generateStaticParams. A maintained, drop-in alternative to next-sitemap.",
   "keywords": [
     "next",
     "nextjs",
     "next.js",
+    "nextjs-16",
     "sitemap",
     "sitemap.xml",
+    "sitemap-generator",
     "robots.txt",
     "seo",
     "app-router",
-    "next-sitemap"
+    "pages-router",
+    "generateStaticParams",
+    "next-sitemap",
+    "next-sitemap-alternative",
+    "vercel"
   ],
   "homepage": "https://github.com/mawaisismail/next-auto-sitemap#readme",
   "bugs": {
@@ -36,7 +42,8 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "llms.txt"
   ],
   "engines": {
     "node": ">=18.18"

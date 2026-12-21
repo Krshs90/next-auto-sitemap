@@ -11,3 +11,4 @@ export type {
 export { discoverRoutes, type NextBuildInfo } from './discover.js'
 export { generateSitemap, type GenerateOptions, type GenerateResult } from './generate.js'
 export { loadConfigFile, resolveConfig, findConfigFile } from './config.js'
+export { init, type InitResult } from './init.js'

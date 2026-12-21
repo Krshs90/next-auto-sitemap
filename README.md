@@ -1,12 +1,20 @@
 # next-auto-sitemap
 
-Sitemap and `robots.txt` for Next.js 15 and 16, generated from your build output.
+[![npm version](https://img.shields.io/npm/v/next-auto-sitemap.svg)](https://www.npmjs.com/package/next-auto-sitemap)
+[![npm downloads](https://img.shields.io/npm/dm/next-auto-sitemap.svg)](https://www.npmjs.com/package/next-auto-sitemap)
+[![CI](https://github.com/mawaisismail/next-auto-sitemap/actions/workflows/ci.yml/badge.svg)](https://github.com/mawaisismail/next-auto-sitemap/actions/workflows/ci.yml)
+[![license](https://img.shields.io/npm/l/next-auto-sitemap.svg)](./LICENSE)
+
+Sitemap and `robots.txt` for Next.js 15 and 16, generated from your build output. A maintained alternative to `next-sitemap`.
 
 It finds every page on its own: App Router and Pages Router, route groups, pages from `generateStaticParams` / `getStaticPaths`, i18n locales and `basePath`. It reads your existing `next-sitemap.config.js` as it is, so switching takes one line.
 
 ```bash
 npm i -D next-auto-sitemap
+npx next-auto-sitemap init --site-url https://your-domain.com
 ```
+
+`init` adds the `postbuild` script and a config file. If you already use `next-sitemap`, it swaps the script and keeps your config. Or do it by hand:
 
 ```jsonc
 // package.json
@@ -37,8 +45,13 @@ $ next-auto-sitemap
 
 ## Switching from next-sitemap
 
-1. `npm rm next-sitemap && npm i -D next-auto-sitemap`
-2. In `package.json`, replace `next-sitemap` with `next-auto-sitemap` in your `postbuild` script.
+```bash
+npm rm next-sitemap
+npm i -D next-auto-sitemap
+npx next-auto-sitemap init
+```
+
+`init` replaces `next-sitemap` with `next-auto-sitemap` in your scripts and leaves everything else alone.
 
 Your `next-sitemap.config.js` keeps working. These options are supported: `siteUrl`, `changefreq`, `priority`, `autoLastmod`, `sitemapSize`, `generateIndexSitemap`, `sitemapBaseFileName`, `generateRobotsTxt`, `robotsTxtOptions` (`policies`, `additionalSitemaps`, `includeNonIndexSitemaps`, `transformRobotsTxt`), `exclude`, `outDir`, `sourceDir`, `trailingSlash`, `alternateRefs`, `transform`, `additionalPaths`.
 
@@ -100,9 +113,22 @@ The files always go to `outDir` (`public/` by default). With `autoOutDirs` on, t
 
 With `output: 'standalone'` in Docker, copy `public/` into the image after the build step, as the Next.js Docker example already does.
 
+## next-sitemap vs next-auto-sitemap
+
+| | next-sitemap 4.2.3 | next-auto-sitemap |
+| --- | --- | --- |
+| Last release | Sep 2023 | active |
+| Next.js 16 + Vercel | files in `public/` reported missing ([#1048](https://github.com/iamvishnusankar/next-sitemap/issues/1048)) | also writes to the Vercel output folder |
+| Metadata routes (`/icon`, `/robots.txt`, `opengraph-image`) | listed as pages | left out |
+| App `robots.ts` already present | writes a second `robots.txt` | skips it and tells you |
+| Dynamic routes with no prerendered pages | silently missing | warns with the route names |
+| Config | `next-sitemap.config.js` | same file works, or `defineConfig` with types |
+| Dependencies | several | none |
+
 ## CLI
 
 ```
+next-auto-sitemap init [--site-url <url>]   set up a project, or switch from next-sitemap
 next-auto-sitemap [options]
 
   -c, --config <file>   config file
@@ -125,6 +151,30 @@ console.log(result.entries.map((e) => e.loc))
 `next build` writes manifests to `.next/` that describe every route: `app-path-routes-manifest.json` (App Router pages and route handlers), `server/pages-manifest.json` (Pages Router), `prerender-manifest.json` (every prerendered path, including `generateStaticParams` output) and `routes-manifest.json` / `required-server-files.json` (`basePath`, `trailingSlash`, `i18n`). `next-auto-sitemap` combines them: prerendered paths of real pages, plus static pages that render on demand (for example, pages that read `cookies()`), minus route handlers, metadata routes and internal pages.
 
 Tested against real builds of Next.js 15.5 and 16.5 (App Router, Pages Router and i18n).
+
+## FAQ
+
+**How do I generate a sitemap in Next.js 16?**
+Install `next-auto-sitemap`, run `npx next-auto-sitemap init --site-url https://your-domain.com`, then `npm run build`. The sitemap lists every page from the build, including App Router pages created with `generateStaticParams`.
+
+**Should I use `app/sitemap.ts` or this package?**
+`app/sitemap.ts` is built into Next.js and works well when you list the URLs yourself. Use `next-auto-sitemap` when you want every route found for you, sitemaps split past 5,000 or 50,000 URLs, `robots.txt`, or an easy move from `next-sitemap`. Don't use both: the app route wins over the file in `public/`, and the CLI warns you if it sees both.
+
+**Why is a dynamic page missing from my sitemap?**
+A route like `/blog/[slug]` only has known URLs if it's prerendered with `generateStaticParams` (App Router) or `getStaticPaths` (Pages Router). For pages rendered on demand, return their URLs from `additionalPaths`. The CLI prints which routes it couldn't expand.
+
+**Does it work with the Pages Router, i18n and `basePath`?**
+Yes. Locales come from your `i18n` config (the default locale without a prefix), and `basePath` and `trailingSlash` are read from the build.
+
+**Does it work with `output: 'export'` and Docker?**
+Yes. With static export the files are also written to `out/`. With `output: 'standalone'`, copy `public/` into your image after the build, as the official Next.js Dockerfile does.
+
+**Is `next-sitemap` still maintained?**
+Its last npm release is 4.2.3, from September 2023. `next-auto-sitemap` reads the same config file, so you can switch without rewriting it.
+
+## Contributing
+
+Issues and pull requests are welcome. `npm test` runs the unit tests against real Next.js build manifests, and `npm run e2e` builds a real Next.js app and checks the URLs.
 
 ## License
 

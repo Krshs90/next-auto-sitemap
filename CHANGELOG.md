@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0
+
+- New `next-auto-sitemap init` command: adds the postbuild script and a config, or switches a project from next-sitemap in place.
+- Warns when `siteUrl` points at localhost.
+
 ## 0.1.0
 
 - First release: sitemap index, split sitemaps and robots.txt from the Next.js build output.

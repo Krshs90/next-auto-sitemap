@@ -1,0 +1,25 @@
+# next-auto-sitemap
+
+> Sitemap and robots.txt generator for Next.js 15 and 16. Runs after `next build`, reads the build manifests and lists every page: App Router and Pages Router, route groups, generateStaticParams / getStaticPaths output, i18n locales, basePath and trailingSlash. A maintained, drop-in alternative to next-sitemap (it reads next-sitemap.config.js unchanged).
+
+## Install
+
+- `npm i -D next-auto-sitemap`
+- `npx next-auto-sitemap init --site-url https://your-domain.com` adds `"postbuild": "next-auto-sitemap"` and a config file
+- Switching from next-sitemap: `npm rm next-sitemap && npm i -D next-auto-sitemap && npx next-auto-sitemap init`
+
+## Key facts
+
+- Output: public/sitemap.xml (index), public/sitemap-0.xml..., optional public/robots.txt
+- Leaves out route handlers and metadata routes (icon, opengraph-image, robots.txt, sitemap.xml, manifest)
+- Warns about dynamic routes with no prerendered pages; add them with `additionalPaths`
+- Also writes to out/ (output: 'export') and the Vercel build output folder when present
+- Config options: siteUrl, changefreq, priority, autoLastmod, exclude, additionalPaths, transform, sitemapSize, generateIndexSitemap, sitemapBaseFileName, generateRobotsTxt, robotsTxtOptions, alternateRefs, trailingSlash, outDir, sourceDir, autoOutDirs
+- Typed config: `import { defineConfig } from 'next-auto-sitemap'`
+- No runtime dependencies, Node 18.18+
+
+## Links
+
+- Repository: https://github.com/mawaisismail/next-auto-sitemap
+- npm: https://www.npmjs.com/package/next-auto-sitemap
+- README: https://github.com/mawaisismail/next-auto-sitemap#readme
