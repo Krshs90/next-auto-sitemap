@@ -45,7 +45,8 @@
     "build": "tsc -p tsconfig.build.json",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "e2e": "npm run build && scripts/e2e.sh 16"
+    "e2e": "npm run build && scripts/e2e.sh 16",
+    "prepublishOnly": "npm run typecheck && npm test && npm run build"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
