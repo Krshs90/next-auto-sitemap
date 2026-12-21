@@ -1,0 +1,13 @@
+{
+  "/(marketing)/about/page": "/about",
+  "/_global-error/page": "/_global-error",
+  "/_not-found/page": "/_not-found",
+  "/api/hello/route": "/api/hello",
+  "/blog/[slug]/page": "/blog/[slug]",
+  "/dash/page": "/dash",
+  "/docs/[...slug]/page": "/docs/[...slug]",
+  "/icon/route": "/icon",
+  "/page": "/",
+  "/robots.txt/route": "/robots.txt",
+  "/users/[id]/page": "/users/[id]"
+}

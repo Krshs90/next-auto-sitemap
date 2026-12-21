@@ -1,0 +1,152 @@
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { discoverRoutes, type NextBuildInfo } from './discover.js'
+import { isExcluded } from './match.js'
+import { buildRobotsTxt } from './robots.js'
+import type { ResolvedConfig, SitemapEntry } from './types.js'
+import { buildIndex, buildUrlset } from './xml.js'
+
+export interface GenerateOptions {
+  cwd?: string
+  /** Only compute, write nothing. */
+  dryRun?: boolean
+  env?: NodeJS.ProcessEnv
+}
+
+export interface GenerateResult {
+  entries: SitemapEntry[]
+  /** File name -> contents. */
+  files: Record<string, string>
+  outDirs: string[]
+  warnings: string[]
+  build: NextBuildInfo
+}
+
+function withSlash(path: string, trailingSlash: boolean): string {
+  if (path === '/' || path === '') return trailingSlash ? '/' : ''
+  if (trailingSlash) return path.endsWith('/') ? path : `${path}/`
+  return path.endsWith('/') ? path.slice(0, -1) : path
+}
+
+export function toAbsolute(config: ResolvedConfig, basePath: string, trailingSlash: boolean, loc: string): string {
+  if (/^https?:\/\//.test(loc)) return loc
+  const path = loc.startsWith('/') ? loc : `/${loc}`
+  const url = `${config.siteUrl}${basePath}${withSlash(path, trailingSlash)}`
+  return url || config.siteUrl
+}
+
+/** Folders the files should be written to: your outDir plus deploy output folders that exist. */
+export function resolveOutDirs(
+  config: ResolvedConfig,
+  build: Pick<NextBuildInfo, 'output'>,
+  cwd: string,
+  env: NodeJS.ProcessEnv,
+): string[] {
+  const dirs = [resolve(cwd, config.outDir)]
+  if (config.autoOutDirs) {
+    // `output: 'export'` copies public/ into out/ during next build, so a postbuild step must write there too.
+    if (build.output === 'export' && existsSync(resolve(cwd, 'out'))) dirs.push(resolve(cwd, 'out'))
+    // Vercel Build Output API: static files are collected during next build on Next.js 16+.
+    if (existsSync(resolve(cwd, '.vercel/output/static'))) dirs.push(resolve(cwd, '.vercel/output/static'))
+    if (env.VERCEL && existsSync('/vercel/output/static')) dirs.push('/vercel/output/static')
+  }
+  return [...new Set(dirs)]
+}
+
+export async function generateSitemap(config: ResolvedConfig, options: GenerateOptions = {}): Promise<GenerateResult> {
+  const cwd = options.cwd ?? process.cwd()
+  const env = options.env ?? process.env
+  const warnings: string[] = []
+
+  const build = discoverRoutes(resolve(cwd, config.sourceDir))
+  const trailingSlash = config.trailingSlash ?? build.trailingSlash
+  const lastmod = config.autoLastmod ? new Date().toISOString() : undefined
+
+  if (build.skippedDynamic.length) {
+    warnings.push(
+      `These dynamic routes have no prerendered pages, so their URLs are unknown at build time: ${build.skippedDynamic.join(', ')}. Add generateStaticParams, or return their URLs from additionalPaths in your config.`,
+    )
+  }
+
+  const makeDefault = (path: string): SitemapEntry => ({
+    loc: path,
+    changefreq: config.changefreq,
+    priority: config.priority,
+    lastmod,
+    alternateRefs: config.alternateRefs.length
+      ? config.alternateRefs.map((ref) => ({
+          hreflang: ref.hreflang,
+          href: `${ref.href.replace(/\/+$/, '')}${withSlash(path, trailingSlash) || '/'}`,
+        }))
+      : undefined,
+  })
+
+  const entries: SitemapEntry[] = []
+  const seen = new Set<string>()
+  const push = (entry: SitemapEntry) => {
+    const loc = toAbsolute(config, build.basePath, trailingSlash, entry.loc)
+    if (seen.has(loc)) return
+    seen.add(loc)
+    entries.push({ ...entry, loc })
+  }
+
+  for (const path of build.paths) {
+    if (isExcluded(path, config.exclude)) continue
+    const entry = config.transform ? await config.transform(config, path) : makeDefault(path)
+    if (entry) push(entry)
+  }
+
+  for (const extra of (await config.additionalPaths?.(config)) ?? []) {
+    const entry = typeof extra === 'string' ? makeDefault(extra) : { ...makeDefault(extra.loc), ...extra }
+    if (!/^https?:\/\//.test(entry.loc) && isExcluded(entry.loc, config.exclude)) continue
+    push(entry)
+  }
+
+  // Files
+  const files: Record<string, string> = {}
+  const base = config.sitemapBaseFileName
+  const publicUrl = (file: string) => `${config.siteUrl}${build.basePath}/${file}`
+  const sitemapUrls: string[] = []
+
+  if (config.generateIndexSitemap) {
+    const chunks: SitemapEntry[][] = []
+    for (let i = 0; i < entries.length; i += config.sitemapSize) chunks.push(entries.slice(i, i + config.sitemapSize))
+    if (!chunks.length) chunks.push([])
+    const chunkUrls = chunks.map((chunk, i) => {
+      const name = `${base}-${i}.xml`
+      files[name] = buildUrlset(chunk)
+      return publicUrl(name)
+    })
+    files[`${base}.xml`] = buildIndex(chunkUrls, lastmod)
+    sitemapUrls.push(publicUrl(`${base}.xml`))
+    if (config.robotsTxtOptions.includeNonIndexSitemaps) sitemapUrls.push(...chunkUrls)
+  } else {
+    if (entries.length > 50000) {
+      warnings.push(`${entries.length} URLs is more than the 50,000 a single sitemap may hold. Turn on generateIndexSitemap.`)
+    }
+    files[`${base}.xml`] = buildUrlset(entries)
+    sitemapUrls.push(publicUrl(`${base}.xml`))
+  }
+
+  if (build.appServes.sitemap) {
+    warnings.push('Your app also has a sitemap route (app/sitemap.ts). The route wins over the file in public/, so remove one of them.')
+  }
+
+  if (config.generateRobotsTxt) {
+    if (build.appServes.robots) {
+      warnings.push('Skipped robots.txt because your app already serves one (app/robots.ts).')
+    } else {
+      files['robots.txt'] = await buildRobotsTxt(config, sitemapUrls)
+    }
+  }
+
+  const outDirs = resolveOutDirs(config, build, cwd, env)
+  if (!options.dryRun) {
+    for (const dir of outDirs) {
+      mkdirSync(dir, { recursive: true })
+      for (const [name, contents] of Object.entries(files)) writeFileSync(join(dir, name), contents)
+    }
+  }
+
+  return { entries, files, outDirs, warnings, build }
+}

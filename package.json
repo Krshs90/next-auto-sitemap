@@ -1,0 +1,55 @@
+{
+  "name": "next-auto-sitemap",
+  "version": "0.1.0",
+  "description": "Sitemap and robots.txt for Next.js 15 and 16. Finds every route from the build output, including App Router pages from generateStaticParams. Drop-in replacement for next-sitemap.",
+  "keywords": [
+    "next",
+    "nextjs",
+    "next.js",
+    "sitemap",
+    "sitemap.xml",
+    "robots.txt",
+    "seo",
+    "app-router",
+    "next-sitemap"
+  ],
+  "homepage": "https://github.com/mawaisismail/next-auto-sitemap#readme",
+  "bugs": {
+    "url": "https://github.com/mawaisismail/next-auto-sitemap/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mawaisismail/next-auto-sitemap.git"
+  },
+  "license": "MIT",
+  "author": "Muhammad Awais",
+  "type": "module",
+  "bin": {
+    "next-auto-sitemap": "./dist/cli.js"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=18.18"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "e2e": "npm run build && scripts/e2e.sh 16"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.9.0",
+    "vitest": "^4.0.0"
+  }
+}

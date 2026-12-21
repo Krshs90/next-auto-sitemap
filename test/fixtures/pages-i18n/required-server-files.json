@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "config": {
+    "basePath": "",
+    "trailingSlash": false,
+    "i18n": {
+      "locales": [
+        "en",
+        "de"
+      ],
+      "defaultLocale": "en"
+    },
+    "output": null,
+    "distDir": ".next"
+  }
+}

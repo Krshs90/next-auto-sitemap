@@ -1,0 +1,8 @@
+https://example.com
+https://example.com/about
+https://example.com/blog/hello-world
+https://example.com/blog/second-post
+https://example.com/dash
+https://example.com/docs/a
+https://example.com/docs/a/b
+https://example.com/legacy
