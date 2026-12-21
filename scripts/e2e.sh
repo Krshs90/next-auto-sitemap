@@ -8,7 +8,8 @@ WORK="$(mktemp -d)"
 cp -r "$ROOT/test/e2e/app/." "$WORK/"
 cd "$WORK"
 cat > package.json <<JSON
-{ "name": "e2e", "private": true, "dependencies": { "next": "$VERSION", "react": "^19", "react-dom": "^19" } }
+{ "name": "e2e", "private": true, "dependencies": { "next": "$VERSION", "react": "^19", "react-dom": "^19" },
+  "devDependencies": { "typescript": "^5", "@types/react": "^19", "@types/node": "^22" } }
 JSON
 npm install --no-audit --no-fund --legacy-peer-deps --silent
 npx next build > build.log 2>&1 || { cat build.log; exit 1; }
