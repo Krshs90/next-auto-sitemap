@@ -8,6 +8,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         node: [20, 22, 24]
     steps:
@@ -23,6 +24,7 @@ jobs:
   e2e:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         next: ['15', '16']
     steps:
@@ -32,4 +34,4 @@ jobs:
           node-version: 22
       - run: npm ci --legacy-peer-deps
       - run: npm run build
-      - run: scripts/e2e.sh ${{ matrix.next }}
+      - run: bash scripts/e2e.sh ${{ matrix.next }}
