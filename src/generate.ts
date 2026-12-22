@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { discoverRoutes, type NextBuildInfo } from './discover.js'
+import { buildLlmsTxt, loadPageMeta, type LlmsPage } from './llms.js'
 import { isExcluded } from './match.js'
 import { buildRobotsTxt } from './robots.js'
 import type { ResolvedConfig, SitemapEntry } from './types.js'
@@ -106,13 +107,21 @@ export async function generateSitemap(config: ResolvedConfig, options: GenerateO
   })
 
   const entries: SitemapEntry[] = []
+  const pagePaths: string[] = [] // public path of each entry on this site, for llms.txt
   const seen = new Set<string>()
   const push = (entry: SitemapEntry) => {
     const loc = toAbsolute(config, build.basePath, trailingSlash, entry.loc)
     if (seen.has(loc)) return
     seen.add(loc)
     entries.push({ ...entry, loc })
+    const sitePrefix = `${config.siteUrl}${build.basePath}`
+    if (!/^https?:\/\//.test(entry.loc)) pagePaths.push(entry.loc.startsWith('/') ? entry.loc : `/${entry.loc}`)
+    else if (loc.startsWith(sitePrefix)) pagePaths.push(loc.slice(sitePrefix.length) || '/')
+    else pagePaths.push('')
   }
+  // Images, videos and alternates: paths get siteUrl and basePath, no trailing slash.
+  const assetUrl = (loc: string) =>
+    /^https?:\/\//.test(loc) ? loc : `${config.siteUrl}${build.basePath}${loc.startsWith('/') ? loc : `/${loc}`}`
 
   for (const path of build.paths) {
     if (isExcluded(path, config.exclude)) continue
@@ -131,6 +140,7 @@ export async function generateSitemap(config: ResolvedConfig, options: GenerateO
   const base = config.sitemapBaseFileName
   const publicUrl = (file: string) => `${config.siteUrl}${build.basePath}/${file}`
   const sitemapUrls: string[] = []
+  const extraSitemaps = config.additionalSitemaps.map(assetUrl)
 
   if (config.generateIndexSitemap) {
     const chunks: SitemapEntry[][] = []
@@ -138,18 +148,18 @@ export async function generateSitemap(config: ResolvedConfig, options: GenerateO
     if (!chunks.length) chunks.push([])
     const chunkUrls = chunks.map((chunk, i) => {
       const name = `${base}-${i}.xml`
-      files[name] = buildUrlset(chunk)
+      files[name] = buildUrlset(chunk, assetUrl)
       return publicUrl(name)
     })
-    files[`${base}.xml`] = buildIndex(chunkUrls, lastmod)
+    files[`${base}.xml`] = buildIndex([...chunkUrls, ...extraSitemaps], lastmod)
     sitemapUrls.push(publicUrl(`${base}.xml`))
-    if (config.robotsTxtOptions.includeNonIndexSitemaps) sitemapUrls.push(...chunkUrls)
+    if (config.robotsTxtOptions.includeNonIndexSitemaps) sitemapUrls.push(...chunkUrls, ...extraSitemaps)
   } else {
     if (entries.length > 50000) {
       warnings.push(`${entries.length} URLs is more than the 50,000 a single sitemap may hold. Turn on generateIndexSitemap.`)
     }
-    files[`${base}.xml`] = buildUrlset(entries)
-    sitemapUrls.push(publicUrl(`${base}.xml`))
+    files[`${base}.xml`] = buildUrlset(entries, assetUrl)
+    sitemapUrls.push(publicUrl(`${base}.xml`), ...extraSitemaps)
   }
 
   if (build.appServes.sitemap) {
@@ -161,6 +171,22 @@ export async function generateSitemap(config: ResolvedConfig, options: GenerateO
       warnings.push('Skipped robots.txt because your app already serves one (app/robots.ts).')
     } else {
       files['robots.txt'] = await buildRobotsTxt(config, sitemapUrls)
+    }
+  }
+
+  if (config.llmsTxt) {
+    const fileName = config.llmsTxt.fileName ?? 'llms.txt'
+    if (build.appServes.llms) {
+      warnings.push(`Skipped ${fileName} because your app already serves one (app/llms.txt).`)
+    } else {
+      const sourceDir = resolve(cwd, config.sourceDir)
+      const pages: LlmsPage[] = []
+      entries.forEach((entry, i) => {
+        const path = pagePaths[i]
+        if (!path) return
+        pages.push({ path, url: entry.loc, meta: loadPageMeta(sourceDir, path, build.i18n?.defaultLocale) })
+      })
+      files[fileName] = buildLlmsTxt(pages, config.llmsTxt, new URL(config.siteUrl).hostname)
     }
   }
 

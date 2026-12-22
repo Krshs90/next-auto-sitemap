@@ -50,7 +50,7 @@ describe('discoverRoutes (Next.js 16.5 App Router build)', () => {
   })
 
   it('notices when the app serves its own robots.txt', () => {
-    expect(discoverRoutes(FIXTURE).appServes).toEqual({ sitemap: false, robots: true })
+    expect(discoverRoutes(FIXTURE).appServes).toEqual({ sitemap: false, robots: true, llms: false })
   })
 
   it('throws a clear error without a build', () => {

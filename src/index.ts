@@ -7,7 +7,13 @@ export type {
   RobotsTxtOptions,
   SitemapConfig,
   SitemapEntry,
+  SitemapImage,
+  SitemapNews,
+  SitemapVideo,
+  LlmsTxtOptions,
 } from './types.js'
+export { buildLlmsTxt, readPageMeta } from './llms.js'
+export { buildUrlset, buildIndex } from './xml.js'
 export { discoverRoutes, type NextBuildInfo } from './discover.js'
 export { generateSitemap, type GenerateOptions, type GenerateResult } from './generate.js'
 export { loadConfigFile, resolveConfig, findConfigFile } from './config.js'

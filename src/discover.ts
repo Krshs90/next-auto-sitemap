@@ -8,8 +8,8 @@ export interface NextBuildInfo {
   trailingSlash: boolean
   output?: string | null
   i18n?: { locales: string[]; defaultLocale: string } | null
-  /** Paths that the app itself serves as sitemap.xml / robots.txt routes. */
-  appServes: { sitemap: boolean; robots: boolean }
+  /** Paths that the app itself serves as sitemap.xml / robots.txt / llms.txt routes. */
+  appServes: { sitemap: boolean; robots: boolean; llms: boolean }
   /** Dynamic page templates that had no prerendered paths, e.g. /users/[id]. */
   skippedDynamic: string[]
 }
@@ -151,6 +151,8 @@ export function discoverRoutes(sourceDir: string): NextBuildInfo {
       sitemap: [...handlerPaths].some((p) => /^\/sitemap(\.xml)?$/.test(p)) ||
         Object.keys(prerender.routes).some((p) => p === '/sitemap.xml'),
       robots: [...handlerPaths].some((p) => /^\/robots(\.txt)?$/.test(p)),
+      llms: [...handlerPaths].some((p) => /^\/llms(\.txt)?$/.test(p)) ||
+        Object.keys(prerender.routes).some((p) => p === '/llms.txt'),
     },
     skippedDynamic,
   }

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0
+
+- `next-auto-sitemap/server`: `sitemapResponse`, `sitemapIndexResponse`, `toSitemapXml`, `toSitemapIndexXml` and `chunk` for sitemaps served from route handlers (CMS, database and user content). Replaces next-sitemap's `getServerSideSitemap`. Runs on the Edge runtime too.
+- `additionalSitemaps` option: lists your own sitemap routes in the sitemap index.
+- Image, video and Google News tags on any entry (`images`, `videos`, `news`).
+- `llmsTxt` option: writes `llms.txt` for AI assistants, with each page's title and description read from the prerendered HTML.
+- TypeScript config files (`next-auto-sitemap.config.ts`, `.mts`, `.cts`); `init` creates one in TypeScript projects.
+- The end-to-end test now also runs the server helpers in a real route handler on Next.js 15 and 16.
+
 ## 0.2.0
 
 - New `next-auto-sitemap init` command: adds the postbuild script and a config, or switches a project from next-sitemap in place.

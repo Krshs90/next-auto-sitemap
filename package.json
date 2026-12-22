@@ -1,7 +1,7 @@
 {
   "name": "next-auto-sitemap",
-  "version": "0.2.0",
-  "description": "Sitemap and robots.txt for Next.js 15 and 16, generated from your build output. Finds App Router and Pages Router pages, including generateStaticParams. A maintained, drop-in alternative to next-sitemap.",
+  "version": "0.3.0",
+  "description": "Sitemap, robots.txt and llms.txt for Next.js 15 and 16, generated from your build output. Finds every App Router and Pages Router page, including generateStaticParams. Server sitemaps for CMS content, image/video/news sitemaps. A maintained, drop-in alternative to next-sitemap.",
   "keywords": [
     "next",
     "nextjs",
@@ -17,7 +17,16 @@
     "generateStaticParams",
     "next-sitemap",
     "next-sitemap-alternative",
-    "vercel"
+    "vercel",
+    "llms.txt",
+    "llms-txt",
+    "ai-seo",
+    "server-sitemap",
+    "image-sitemap",
+    "news-sitemap",
+    "video-sitemap",
+    "hreflang",
+    "next-sitemap-replacement"
   ],
   "homepage": "https://github.com/mawaisismail/next-auto-sitemap#readme",
   "bugs": {
@@ -39,7 +48,12 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
-    }
+    },
+    "./server": {
+      "types": "./dist/server.d.ts",
+      "import": "./dist/server.js"
+    },
+    "./package.json": "./package.json"
   },
   "files": [
     "dist",

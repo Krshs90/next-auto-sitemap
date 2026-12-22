@@ -5,9 +5,15 @@
 [![CI](https://github.com/mawaisismail/next-auto-sitemap/actions/workflows/ci.yml/badge.svg)](https://github.com/mawaisismail/next-auto-sitemap/actions/workflows/ci.yml)
 [![license](https://img.shields.io/npm/l/next-auto-sitemap.svg)](./LICENSE)
 
-Sitemap and `robots.txt` for Next.js 15 and 16, generated from your build output. A maintained alternative to `next-sitemap`.
+Sitemap, `robots.txt` and `llms.txt` for Next.js 15 and 16, generated from your build output. A maintained alternative to `next-sitemap`.
 
 It finds every page on its own: App Router and Pages Router, route groups, pages from `generateStaticParams` / `getStaticPaths`, i18n locales and `basePath`. It reads your existing `next-sitemap.config.js` as it is, so switching takes one line.
+
+- **Every page from the build**, with route handlers and metadata routes (`/icon`, `opengraph-image`) left out
+- **Server sitemaps** for CMS and database content, from a route handler: [`next-auto-sitemap/server`](#sitemaps-for-cms-and-database-content)
+- **Image, video and Google News** sitemap tags
+- **`llms.txt`** for AI assistants, with each page's title and description read from the built HTML
+- **TypeScript config**, no runtime dependencies, works on Vercel, static export and Docker
 
 ```bash
 npm i -D next-auto-sitemap
@@ -43,6 +49,81 @@ $ next-auto-sitemap
 ✓ 7 URLs → sitemap-0.xml, sitemap.xml in public
 ```
 
+## Sitemaps for CMS and database content
+
+Pages that only exist in your CMS or database (blog posts, products, user profiles) can't be found in the build. Serve them from a route handler with `next-auto-sitemap/server`, and list that route in your main sitemap:
+
+```ts
+// app/server-sitemap.xml/route.ts
+import { sitemapResponse } from 'next-auto-sitemap/server'
+
+export const revalidate = 3600 // rebuild at most once an hour
+
+export async function GET() {
+  const posts = await getPosts() // your CMS or database
+  return sitemapResponse(
+    posts.map((post) => ({
+      loc: `/blog/${post.slug}`,
+      lastmod: post.updatedAt,
+      images: post.cover ? [post.cover] : undefined,
+    })),
+  )
+}
+```
+
+```js
+// next-auto-sitemap.config.mjs
+export default { siteUrl: 'https://example.com', additionalSitemaps: ['/server-sitemap.xml'] }
+```
+
+Paths get your site URL from `SITE_URL` (or pass `{ siteUrl }`). The response is `application/xml; charset=utf-8`. Also exported: `sitemapIndexResponse(urls)` for an index, `toSitemapXml(entries)` / `toSitemapIndexXml(urls)` for the plain string, and `chunk(entries, 50000)` to split huge lists across `[page]` routes. These helpers use no Node.js APIs, so they run on the Edge runtime too.
+
+This replaces `getServerSideSitemap` and `getServerSideSitemapIndex` from `next-sitemap`.
+
+## Images, videos and Google News
+
+Any entry, from `transform`, `additionalPaths` or the server helpers, can carry image, video and news tags. Paths get your site URL and `basePath`.
+
+```js
+transform: async (config, path) => ({
+  loc: path,
+  images: path === '/' ? ['/hero.png', { loc: '/team.jpg', caption: 'Our team' }] : undefined,
+  videos: path === '/demo' ? [{ title: 'Demo', description: 'A two minute tour', thumbnailLoc: '/demo.jpg', contentLoc: '/demo.mp4', duration: 120 }] : undefined,
+  news: path.startsWith('/news/')
+    ? { publicationName: 'Example News', publicationLanguage: 'en', title: 'Headline', date: '2026-12-01' }
+    : undefined,
+}),
+```
+
+Only the XML namespaces you use are added to the file.
+
+## llms.txt for AI assistants
+
+[`llms.txt`](https://llmstxt.org) is a short Markdown file that tells AI assistants and agents what your site is and where its pages are. Turn it on and it's written next to your sitemap:
+
+```js
+export default { siteUrl: 'https://example.com', llmsTxt: true }
+```
+
+Titles and descriptions come from each page's `<title>` and meta description in the prerendered HTML, so the `metadata` you already set in Next.js is reused. Pages are grouped by their first path segment:
+
+```md
+# Acme
+
+> Acme makes rockets & more.
+
+## Pages
+
+- [Acme](https://example.com): Acme makes rockets & more.
+- [About](https://example.com/about)
+
+## Blog
+
+- [Hello world](https://example.com/blog/hello-world): Our first post.
+```
+
+Options: `llmsTxt: { title, description, details, section: (path) => heading, exclude, fileName }`. If your app already serves `app/llms.txt`, the file is skipped with a warning.
+
 ## Switching from next-sitemap
 
 ```bash
@@ -53,14 +134,14 @@ npx next-auto-sitemap init
 
 `init` replaces `next-sitemap` with `next-auto-sitemap` in your scripts and leaves everything else alone.
 
-Your `next-sitemap.config.js` keeps working. These options are supported: `siteUrl`, `changefreq`, `priority`, `autoLastmod`, `sitemapSize`, `generateIndexSitemap`, `sitemapBaseFileName`, `generateRobotsTxt`, `robotsTxtOptions` (`policies`, `additionalSitemaps`, `includeNonIndexSitemaps`, `transformRobotsTxt`), `exclude`, `outDir`, `sourceDir`, `trailingSlash`, `alternateRefs`, `transform`, `additionalPaths`.
+Your `next-sitemap.config.js` keeps working, and `getServerSideSitemap` becomes [`sitemapResponse`](#sitemaps-for-cms-and-database-content). These options are supported: `siteUrl`, `changefreq`, `priority`, `autoLastmod`, `sitemapSize`, `generateIndexSitemap`, `sitemapBaseFileName`, `generateRobotsTxt`, `robotsTxtOptions` (`policies`, `additionalSitemaps`, `includeNonIndexSitemaps`, `transformRobotsTxt`), `exclude`, `outDir`, `sourceDir`, `trailingSlash`, `alternateRefs`, `transform`, `additionalPaths`.
 
 ## Config
 
-Create `next-auto-sitemap.config.js` (or `.mjs`), or keep `next-sitemap.config.js`:
+Create `next-auto-sitemap.config.ts` (or `.js`, `.mjs`, `.cjs`), or keep `next-sitemap.config.js`. TypeScript configs are compiled with your project's own `typescript`, so they work on every supported Node.js version.
 
-```js
-// next-auto-sitemap.config.mjs
+```ts
+// next-auto-sitemap.config.ts
 import { defineConfig } from 'next-auto-sitemap'
 
 export default defineConfig({
@@ -91,6 +172,8 @@ export default defineConfig({
 | `exclude` | `[]` | Paths to leave out. `*` matches anything. Functions get the path. |
 | `additionalPaths` | | `(config) => Array<string \| entry>` for URLs the build can't see. |
 | `transform` | | `(config, path) => entry \| null` to change or drop an entry. |
+| `additionalSitemaps` | `[]` | Sitemaps you serve yourself, e.g. `['/server-sitemap.xml']`. Added to the index (or `robots.txt`). |
+| `llmsTxt` | `false` | Write `llms.txt`. `true` or [options](#llmstxt-for-ai-assistants). |
 | `sitemapSize` | `5000` | URLs per file before splitting (max 50,000). |
 | `generateIndexSitemap` | `true` | `sitemap.xml` is an index pointing to `sitemap-0.xml`, `sitemap-1.xml`... |
 | `sitemapBaseFileName` | `'sitemap'` | |
@@ -123,6 +206,9 @@ With `output: 'standalone'` in Docker, copy `public/` into the image after the b
 | App `robots.ts` already present | writes a second `robots.txt` | skips it and tells you |
 | Dynamic routes with no prerendered pages | silently missing | warns with the route names |
 | Config | `next-sitemap.config.js` | same file works, or `defineConfig` with types |
+| Server sitemaps | `getServerSideSitemap` | `sitemapResponse`, also on the Edge runtime |
+| `llms.txt` | no ([#990](https://github.com/iamvishnusankar/next-sitemap/issues/990)) | yes, with titles from your pages |
+| TypeScript config | no ([#590](https://github.com/iamvishnusankar/next-sitemap/issues/590)) | yes |
 | Dependencies | several | none |
 
 ## CLI
@@ -152,6 +238,10 @@ console.log(result.entries.map((e) => e.loc))
 
 Tested against real builds of Next.js 15.5 and 16.5 (App Router, Pages Router and i18n).
 
+## Using it with AI coding assistants
+
+The package ships an [`llms.txt`](./llms.txt) with the setup steps and every option, so Claude Code, Cursor, Copilot and other agents can set it up correctly. To ask one, try: *"Add next-auto-sitemap to this Next.js app, with robots.txt, and a server sitemap for the blog posts in the database."*
+
 ## FAQ
 
 **How do I generate a sitemap in Next.js 16?**
@@ -168,6 +258,15 @@ Yes. Locales come from your `i18n` config (the default locale without a prefix),
 
 **Does it work with `output: 'export'` and Docker?**
 Yes. With static export the files are also written to `out/`. With `output: 'standalone'`, copy `public/` into your image after the build, as the official Next.js Dockerfile does.
+
+**How do I add CMS or database pages to the sitemap?**
+For a few hundred URLs known at build time, return them from `additionalPaths`. For content that changes between deploys, serve a route handler with [`sitemapResponse`](#sitemaps-for-cms-and-database-content) and list it in `additionalSitemaps`.
+
+**How do I make an image sitemap or a Google News sitemap?**
+Add `images`, `videos` or `news` to entries, see [Images, videos and Google News](#images-videos-and-google-news).
+
+**How do I generate llms.txt for a Next.js site?**
+Set `llmsTxt: true`. See [llms.txt for AI assistants](#llmstxt-for-ai-assistants).
 
 **Is `next-sitemap` still maintained?**
 Its last npm release is 4.2.3, from September 2023. `next-auto-sitemap` reads the same config file, so you can switch without rewriting it.

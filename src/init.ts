@@ -14,6 +14,8 @@ export default defineConfig({
   generateRobotsTxt: true,
   // exclude: ['/admin/*'],
   // additionalPaths: async () => ['/users/1', '/users/2'],
+  // additionalSitemaps: ['/server-sitemap.xml'],
+  // llmsTxt: true,
 })
 `
 
@@ -65,7 +67,8 @@ export function init(cwd: string, siteUrl?: string): InitResult {
   if (existing) {
     notes.push(`Using your existing ${existing}.`)
   } else {
-    const file = 'next-auto-sitemap.config.mjs'
+    // TypeScript projects get a typed config; it loads on any supported Node.js version.
+    const file = existsSync(join(cwd, 'tsconfig.json')) ? 'next-auto-sitemap.config.ts' : 'next-auto-sitemap.config.mjs'
     const body = siteUrl
       ? CONFIG_TEMPLATE.replace("process.env.SITE_URL || 'https://example.com'", `process.env.SITE_URL || ${JSON.stringify(siteUrl)}`)
       : CONFIG_TEMPLATE

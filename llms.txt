@@ -1,25 +1,65 @@
 # next-auto-sitemap
 
-> Sitemap and robots.txt generator for Next.js 15 and 16. Runs after `next build`, reads the build manifests and lists every page: App Router and Pages Router, route groups, generateStaticParams / getStaticPaths output, i18n locales, basePath and trailingSlash. A maintained, drop-in alternative to next-sitemap (it reads next-sitemap.config.js unchanged).
+> Sitemap, robots.txt and llms.txt generator for Next.js 15 and 16. Runs after `next build`, reads the build manifests and lists every page: App Router and Pages Router, route groups, generateStaticParams / getStaticPaths output, i18n locales, basePath and trailingSlash. Also serves sitemaps for CMS/database content from route handlers. A maintained, drop-in alternative to next-sitemap (it reads next-sitemap.config.js unchanged).
 
-## Install
+## Setup (do this)
 
-- `npm i -D next-auto-sitemap`
-- `npx next-auto-sitemap init --site-url https://your-domain.com` adds `"postbuild": "next-auto-sitemap"` and a config file
-- Switching from next-sitemap: `npm rm next-sitemap && npm i -D next-auto-sitemap && npx next-auto-sitemap init`
+1. `npm i -D next-auto-sitemap`
+2. `npx next-auto-sitemap init --site-url https://your-domain.com` (adds `"postbuild": "next-auto-sitemap"` to package.json and creates next-auto-sitemap.config.ts, or .mjs without TypeScript)
+3. `npm run build` writes public/sitemap.xml (index), public/sitemap-0.xml... and, if enabled, public/robots.txt and public/llms.txt
+
+Switching from next-sitemap: `npm rm next-sitemap && npm i -D next-auto-sitemap && npx next-auto-sitemap init`. The existing next-sitemap.config.js keeps working. Replace `getServerSideSitemap(entries)` with `sitemapResponse(entries)` from `next-auto-sitemap/server`.
+
+Do not also keep app/sitemap.ts (the app route wins over the file in public/). If the app has app/robots.ts, robots.txt is skipped automatically.
+
+## Config (next-auto-sitemap.config.ts)
+
+```ts
+import { defineConfig } from 'next-auto-sitemap'
+
+export default defineConfig({
+  siteUrl: process.env.SITE_URL || 'https://example.com', // required (or SITE_URL env)
+  generateRobotsTxt: true,
+  llmsTxt: true,                              // write llms.txt with page titles/descriptions from the built HTML
+  exclude: ['/admin/*'],                       // * wildcard, or (path) => boolean
+  additionalPaths: async () => ['/users/1'],   // URLs the build can't see (dynamic routes without generateStaticParams)
+  additionalSitemaps: ['/server-sitemap.xml'], // sitemaps served by your own route handlers, added to the index
+  transform: async (config, path) => ({ loc: path, priority: path === '/' ? 1 : 0.7, images: ['/og.png'] }), // return null to drop
+})
+```
+
+All options: siteUrl, changefreq ('daily'), priority (0.7), autoLastmod (true), exclude, additionalPaths, additionalSitemaps, transform, sitemapSize (5000, max 50000), generateIndexSitemap (true), sitemapBaseFileName ('sitemap'), generateRobotsTxt (false), robotsTxtOptions { policies: [{ userAgent, allow, disallow, crawlDelay }], additionalSitemaps, includeNonIndexSitemaps, transformRobotsTxt }, llmsTxt (false | { title, description, details, section(path), exclude, fileName }), alternateRefs ([{ href, hreflang }]), trailingSlash (from next.config), outDir ('public'), sourceDir ('.next'), autoOutDirs (true).
+
+Entry shape (transform, additionalPaths, server helpers): { loc, lastmod?, changefreq?, priority?, alternateRefs?: [{ href, hreflang }], images?: Array<string | { loc, title?, caption? }>, videos?: [{ title, description, thumbnailLoc, contentLoc?, playerLoc?, duration?, publicationDate?, expirationDate?, familyFriendly?, rating?, viewCount?, tags? }], news?: { publicationName, publicationLanguage, title, date } }. Paths starting with / get siteUrl and basePath.
+
+## Server sitemaps (CMS, database, user content)
+
+```ts
+// app/server-sitemap.xml/route.ts
+import { sitemapResponse } from 'next-auto-sitemap/server'
+
+export const revalidate = 3600
+
+export async function GET() {
+  const posts = await db.post.findMany()
+  return sitemapResponse(posts.map((p) => ({ loc: `/blog/${p.slug}`, lastmod: p.updatedAt.toISOString() })))
+}
+```
+
+Exports of `next-auto-sitemap/server`: sitemapResponse(entries, { siteUrl?, headers? }), sitemapIndexResponse(urls, options), toSitemapXml(entries, options), toSitemapIndexXml(urls, options), chunk(items, size = 50000). Uses SITE_URL when siteUrl is not passed. Content-Type application/xml; charset=utf-8. No Node.js APIs (Edge runtime OK). Then add the route to `additionalSitemaps` in the config.
 
 ## Key facts
 
-- Output: public/sitemap.xml (index), public/sitemap-0.xml..., optional public/robots.txt
-- Leaves out route handlers and metadata routes (icon, opengraph-image, robots.txt, sitemap.xml, manifest)
-- Warns about dynamic routes with no prerendered pages; add them with `additionalPaths`
-- Also writes to out/ (output: 'export') and the Vercel build output folder when present
-- Config options: siteUrl, changefreq, priority, autoLastmod, exclude, additionalPaths, transform, sitemapSize, generateIndexSitemap, sitemapBaseFileName, generateRobotsTxt, robotsTxtOptions, alternateRefs, trailingSlash, outDir, sourceDir, autoOutDirs
-- Typed config: `import { defineConfig } from 'next-auto-sitemap'`
-- No runtime dependencies, Node 18.18+
+- Leaves out route handlers and metadata routes (icon, apple-icon, opengraph-image, twitter-image, robots.txt, sitemap.xml, manifest) and internal pages (_not-found, 404, 500)
+- Warns about dynamic routes with no prerendered pages; add them with `additionalPaths` or a server sitemap
+- Also writes to out/ (output: 'export') and every Vercel Build Output API v3 folder (.vercel/output, .vercel/build-output, .next/output, /vercel/output), so it works on Vercel with Next.js 16
+- CLI: `next-auto-sitemap [--config file] [--site-url url] [--dry-run] [--quiet]`, `next-auto-sitemap init [--site-url url]`
+- Programmatic: `import { generateSitemap, resolveConfig } from 'next-auto-sitemap'`
+- No runtime dependencies, Node 18.18+, ESM
 
 ## Links
 
 - Repository: https://github.com/mawaisismail/next-auto-sitemap
 - npm: https://www.npmjs.com/package/next-auto-sitemap
 - README: https://github.com/mawaisismail/next-auto-sitemap#readme
+- Changelog: https://github.com/mawaisismail/next-auto-sitemap/blob/main/CHANGELOG.md
