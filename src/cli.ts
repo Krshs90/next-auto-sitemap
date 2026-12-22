@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { relative } from 'node:path'
 import { parseArgs } from 'node:util'
+import { checkSitemap } from './check.js'
 import { findConfigFile, loadConfigFile, resolveConfig } from './config.js'
 import { generateSitemap } from './generate.js'
 import { init } from './init.js'
@@ -11,6 +12,7 @@ const HELP = `next-auto-sitemap: sitemap.xml and robots.txt from your Next.js bu
 Usage
   next-auto-sitemap [options]      run after \`next build\`
   next-auto-sitemap init           set up a project (or switch from next-sitemap)
+  next-auto-sitemap check          verify every sitemap URL returns 200 without redirect or noindex
 
 Options
   -c, --config <file>   config file (default: next-auto-sitemap.config.js or next-sitemap.config.js)
@@ -18,6 +20,11 @@ Options
   --dry-run             print the URLs, write nothing
   -q, --quiet           only print warnings and errors
   -h, --help            show this help
+
+Check options
+  --sitemap <file|url>  sitemap file or URL (default: <outDir>/<sitemapBaseFileName>.xml)
+  --base-url <url>      rewrite siteUrl URLs to this origin (e.g. http://localhost:3000)
+  --concurrency <n>     max concurrent requests (default: 8)
 `
 
 async function main() {
@@ -26,6 +33,9 @@ async function main() {
     options: {
       config: { type: 'string', short: 'c' },
       'site-url': { type: 'string' },
+      sitemap: { type: 'string' },
+      'base-url': { type: 'string' },
+      concurrency: { type: 'string' },
       'dry-run': { type: 'boolean', default: false },
       quiet: { type: 'boolean', short: 'q', default: false },
       help: { type: 'boolean', short: 'h', default: false },
@@ -43,6 +53,33 @@ async function main() {
     for (const change of changes) console.log(`✓ ${change}`)
     for (const note of notes) console.log(`  ${note}`)
     console.log('\nRun your build (npm run build) and the sitemap is written after it.')
+    return
+  }
+  if (positionals[0] === 'check') {
+    const file = findConfigFile(cwd, values.config)
+    const userConfig: SitemapConfig = file ? await loadConfigFile(file) : {}
+    if (values['site-url']) userConfig.siteUrl = values['site-url']
+    const hasSiteUrl = Boolean(userConfig.siteUrl ?? process.env.SITE_URL)
+    const config = file || hasSiteUrl ? resolveConfig(userConfig) : undefined
+    const concurrency = values.concurrency !== undefined ? Number(values.concurrency) : undefined
+    const result = await checkSitemap({
+      cwd,
+      config,
+      sitemap: values.sitemap,
+      baseUrl: values['base-url'],
+      concurrency,
+    })
+    for (const issue of result.issues) {
+      console.error(`✗ ${issue.url} — ${issue.detail}`)
+    }
+    if (result.issues.length > 0) {
+      console.error(`\n${result.issues.length} issue(s) found across ${result.checked} URL(s)`)
+      process.exitCode = 1
+      return
+    }
+    if (!values.quiet) {
+      console.log(`✓ ${result.checked} URL(s) across ${result.sitemaps.length} sitemap(s) returned 200`)
+    }
     return
   }
   if (positionals.length) throw new Error(`Unknown command "${positionals[0]}". Try --help.`)

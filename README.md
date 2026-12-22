@@ -216,12 +216,18 @@ With `output: 'standalone'` in Docker, copy `public/` into the image after the b
 
 ```
 next-auto-sitemap init [--site-url <url>]   set up a project, or switch from next-sitemap
+next-auto-sitemap check [options]           verify every sitemap URL returns 200 (no redirect or noindex)
 next-auto-sitemap [options]
 
   -c, --config <file>   config file
   --site-url <url>      overrides the config and SITE_URL
   --dry-run             print the URLs, write nothing
   -q, --quiet           only print warnings and errors
+
+check options:
+  --sitemap <file|url>  sitemap file or URL (default: <outDir>/<sitemapBaseFileName>.xml)
+  --base-url <url>      rewrite siteUrl URLs to this origin (e.g. http://localhost:3000)
+  --concurrency <n>     max concurrent requests (default: 8)
 ```
 
 ## Programmatic use
