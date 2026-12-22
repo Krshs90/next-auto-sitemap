@@ -109,7 +109,7 @@ export default defineConfig({
 The files always go to `outDir` (`public/` by default). With `autoOutDirs` on, they're also written to:
 
 - `out/` when you use `output: 'export'`, because `next build` copies `public/` into `out/` before `postbuild` runs.
-- `.vercel/output/static`, and `/vercel/output/static` on Vercel's build machines, when those folders exist. People on Next.js 16 report that files added to `public/` after `next build` don't reach their Vercel deployment ([#1048](https://github.com/iamvishnusankar/next-sitemap/issues/1048)), so the files go there too.
+- the `static/` folder of every [Vercel Build Output API](https://vercel.com/docs/build-output-api) tree it finds: `.vercel/output`, `.vercel/build-output`, `.next/output`, and `/vercel/output` on Vercel's build machines. A folder counts when its `config.json` says `"version": 3` or it already has `static/`, and files go under your `basePath`. People on Next.js 16 report that files added to `public/` after `next build` don't reach their Vercel deployment, and that the output folder has moved more than once ([#1048](https://github.com/iamvishnusankar/next-sitemap/issues/1048)), so the files go to every one of these places.
 
 With `output: 'standalone'` in Docker, copy `public/` into the image after the build step, as the Next.js Docker example already does.
 

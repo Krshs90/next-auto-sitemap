@@ -142,6 +142,23 @@ describe('generateSitemap', () => {
     expect(existsSync(join(cwd, '.vercel/output/static/sitemap-0.xml'))).toBe(true)
   })
 
+  it('finds Build Output API v3 folders, including .vercel/build-output and basePath', async () => {
+    const cwd = project((dir) => editJson(join(dir, 'routes-manifest.json'), (j) => (j.basePath = '/docs')))
+    for (const d of ['.vercel/build-output', '.next/output']) {
+      mkdirSync(join(cwd, d), { recursive: true })
+      writeFileSync(join(cwd, d, 'config.json'), JSON.stringify({ version: 3 }))
+    }
+    // a folder without a v3 config.json or static/ is left alone
+    mkdirSync(join(cwd, '.vercel/output'), { recursive: true })
+    const res = await generateSitemap(config(), { cwd, env: {} })
+    expect(res.outDirs.map((d) => d.slice(cwd.length))).toEqual([
+      '/public',
+      '/.vercel/build-output/static/docs',
+      '/.next/output/static/docs',
+    ])
+    expect(existsSync(join(cwd, '.vercel/build-output/static/docs/sitemap.xml'))).toBe(true)
+  })
+
   it('adds hreflang alternates', async () => {
     const cwd = project()
     const res = await generateSitemap(

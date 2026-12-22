@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { discoverRoutes, type NextBuildInfo } from './discover.js'
 import { isExcluded } from './match.js'
@@ -36,9 +36,20 @@ export function toAbsolute(config: ResolvedConfig, basePath: string, trailingSla
 }
 
 /** Folders the files should be written to: your outDir plus deploy output folders that exist. */
+/** Folders that may hold a Vercel Build Output API v3 tree after `next build`. */
+const BUILD_OUTPUT_DIRS = ['.vercel/output', '.vercel/build-output']
+
+function isBuildOutputV3(dir: string): boolean {
+  try {
+    return JSON.parse(readFileSync(join(dir, 'config.json'), 'utf8'))?.version === 3
+  } catch {
+    return false
+  }
+}
+
 export function resolveOutDirs(
   config: ResolvedConfig,
-  build: Pick<NextBuildInfo, 'output'>,
+  build: Pick<NextBuildInfo, 'output' | 'basePath'>,
   cwd: string,
   env: NodeJS.ProcessEnv,
 ): string[] {
@@ -46,9 +57,19 @@ export function resolveOutDirs(
   if (config.autoOutDirs) {
     // `output: 'export'` copies public/ into out/ during next build, so a postbuild step must write there too.
     if (build.output === 'export' && existsSync(resolve(cwd, 'out'))) dirs.push(resolve(cwd, 'out'))
-    // Vercel Build Output API: static files are collected during next build on Next.js 16+.
-    if (existsSync(resolve(cwd, '.vercel/output/static'))) dirs.push(resolve(cwd, '.vercel/output/static'))
-    if (env.VERCEL && existsSync('/vercel/output/static')) dirs.push('/vercel/output/static')
+    // Vercel Build Output API v3: on Next.js 16+ static files are collected during next build, so
+    // files added to public/ afterwards never reach the deployment. Write into every v3 tree we find.
+    const candidates = [
+      ...BUILD_OUTPUT_DIRS.map((d) => resolve(cwd, d)),
+      resolve(cwd, config.sourceDir, 'output'),
+      ...(env.VERCEL ? ['/vercel/output'] : []),
+    ]
+    const basePath = (build.basePath ?? '').replace(/^\/+|\/+$/g, '')
+    for (const dir of candidates) {
+      const isV3 = isBuildOutputV3(dir)
+      // Older layouts may have static/ without a config.json yet; keep writing there as before.
+      if (isV3 || existsSync(join(dir, 'static'))) dirs.push(join(dir, 'static', basePath))
+    }
   }
   return [...new Set(dirs)]
 }

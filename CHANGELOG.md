@@ -4,6 +4,7 @@
 
 - New `next-auto-sitemap init` command: adds the postbuild script and a config, or switches a project from next-sitemap in place.
 - Warns when `siteUrl` points at localhost.
+- Finds every Vercel Build Output API v3 folder (`.vercel/output`, `.vercel/build-output`, `.next/output`, `/vercel/output`) by its `config.json`, and writes under `basePath` there.
 
 ## 0.1.0
 
