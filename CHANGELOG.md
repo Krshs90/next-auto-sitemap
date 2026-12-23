@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- New `next-auto-sitemap check` command: checks every sitemap URL (including `additionalSitemaps` and `basePath` builds) returns HTTP 200 without redirects or `noindex`.
+
 ## 0.4.0
 
 - Prerendered pages with a robots `noindex` meta tag (for example `metadata.robots: { index: false }`, or `<meta name="robots" content="noindex">` in the Pages Router) are left out of the sitemap and llms.txt. Turn it off with `respectNoindex: false`. Pages rendered on demand have no HTML at build time, so keep listing those in `exclude`.
