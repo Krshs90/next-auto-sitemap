@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { promisify } from 'node:util'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { checkSitemap, extractSitemapLocs, hasNoindexHeader, hasNoindexMeta } from '../src/check.js'
 import { resolveConfig } from '../src/config.js'
 import { buildIndex, buildUrlset } from '../src/xml.js'
@@ -223,6 +223,15 @@ describe('checkSitemap', () => {
     ])
     expect(requested.filter((p) => p.includes('sitemap'))).toEqual(['/docs/server-sitemap.xml'])
   })
+
+  beforeAll(async () => {
+    const execFileAsync = promisify(execFile)
+    const tscBin = resolve(process.cwd(), 'node_modules/typescript/bin/tsc')
+    await execFileAsync(process.execPath, [tscBin, '-p', 'tsconfig.build.json'], {
+      cwd: process.cwd(),
+      encoding: 'utf8',
+    })
+  }, 30_000)
 
   it('CLI check exits with code 1 when a sitemap contains a 404 URL', async () => {
     const baseUrl = await startServer((req, res) => {
